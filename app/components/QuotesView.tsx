@@ -78,7 +78,7 @@ export default function QuotesView({
       tools,
       batchSize: activeQuote.batchSize,
       clientName: activeQuote.clientName,
-      quoteIndex: quotes.length + 1,
+      existingQuotes: quotes,
     });
     onChangeActiveQuote({
       ...rebuilt,
@@ -98,7 +98,7 @@ export default function QuotesView({
       supplies,
       tools,
       batchSize: 50,
-      quoteIndex: quotes.length + 1,
+      existingQuotes: quotes,
     });
     onChangeActiveQuote(fresh);
   };
@@ -185,6 +185,7 @@ export default function QuotesView({
 
   return (
     <div className="space-y-6">
+      <div className={showPrintSheet ? "print:hidden space-y-6" : "space-y-6"}>
       {/* Encabezado */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
@@ -637,7 +638,7 @@ export default function QuotesView({
 
                       <div className="col-span-2 sm:col-span-3">
                         <label className="block text-[10px] text-[#7C6B60] mb-1">
-                          Precio presentación ({currency})
+                          Precio presentación (COP base)
                         </label>
                         <input
                           type="number"
@@ -663,12 +664,17 @@ export default function QuotesView({
                           step="any"
                           min="0"
                           value={line.quantityPerCandle}
-                          onChange={(e) =>
+                          onChange={(e) => {
+                            const val = parseFloat(e.target.value) || 0;
+                            const scale =
+                              activeQuote.blendScaleFactor && activeQuote.blendScaleFactor > 0
+                                ? activeQuote.blendScaleFactor
+                                : 1;
                             updateLine(line.id, {
-                              quantityPerCandle:
-                                parseFloat(e.target.value) || 0,
-                            })
-                          }
+                              quantityPerCandle: val,
+                              baseQuantityPerCandle: val / scale,
+                            });
+                          }}
                           className="w-full rounded-xl border border-[#E5B8A4] bg-[#FFF8F5] px-2.5 py-1.5 text-xs font-bold text-[#C84312]"
                         />
                       </div>
@@ -1009,10 +1015,12 @@ export default function QuotesView({
         </div>
       </div>
 
+      </div>
+
       {/* MODAL DE FICHA IMPRIMIBLE (COTIZACIÓN CLIENTE + EXPLOSIÓN DE TALLER) */}
       {showPrintSheet && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="sunna-printable w-full max-w-3xl rounded-[30px] bg-white border border-[#E5DCD3] p-8 shadow-2xl my-8 space-y-6 text-[#1F1612]">
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto print:static print:block print:bg-transparent print:p-0 print:overflow-visible">
+          <div className="w-full max-w-3xl rounded-[30px] bg-white border border-[#E5DCD3] p-8 shadow-2xl my-8 space-y-6 text-[#1F1612] print:max-w-none print:my-0 print:p-0 print:border-0 print:shadow-none print:rounded-none">
             <div className="flex items-start justify-between border-b border-[#EDE5DC] pb-5">
               <div>
                 <span className="text-xs font-mono font-bold text-[#DE541E]">

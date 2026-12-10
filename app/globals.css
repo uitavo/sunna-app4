@@ -3,9 +3,6 @@
 :root {
   --background: #faf7f4;
   --foreground: #1f1612;
-  --accent-terracotta: #e4571e;
-  --accent-sienna: #98310c;
-  --surface-cream: #f6ece3;
 }
 
 @theme inline {
@@ -21,7 +18,6 @@ body {
   font-family: var(--font-geist-sans), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
-/* Deslizador cálido con thumb blanco brillante inspirado en la interfaz de referencia */
 .sunna-slider {
   -webkit-appearance: none;
   appearance: none;

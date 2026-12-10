@@ -11,10 +11,7 @@ import {
   UnitCode,
   VesselItem,
 } from "../lib/types";
-import {
-  calculateFormulaMetrics,
-  resolveFormulaLinePricing,
-} from "../lib/calculations";
+import { calculateFormulaMetrics } from "../lib/calculations";
 import {
   ALL_UNITS,
   calculateProportionalCost,
@@ -22,6 +19,7 @@ import {
   formatMoney,
   formatNumber,
   getCompatibleUnits,
+  resolveLinePricing,
   UNIT_DEFINITIONS,
 } from "../lib/units";
 import {
@@ -144,7 +142,6 @@ export default function FormulasView({
       vesselQuantityPerCandle: 1,
       ingredients: starterLines,
       cureDays: 12,
-      burnHours: 40,
       accentTone: "terracotta",
       updatedAt: new Date().toISOString().slice(0, 10),
     });
@@ -254,7 +251,7 @@ export default function FormulasView({
         found.dimension === "weight"
           ? "g"
           : found.dimension === "volume"
-          ? "g"
+          ? "ml"
           : "und",
       densityGPerMl: found.densityGPerMl ?? 1,
     });
@@ -386,11 +383,16 @@ export default function FormulasView({
                             ? `${metrics.vessel.name} (${metrics.vessel.materialType})`
                             : "Sin envase asignado"}
                         </span>
-                        {preset.vesselVariantIds && preset.vesselVariantIds.length > 1 && (
-                          <span className="block text-[11px] text-[#9E421B] font-medium">
-                            +{preset.vesselVariantIds.length - 1} variante(s) de envase habilitadas
-                          </span>
-                        )}
+                        {(() => {
+                          const extraVariants = (preset.vesselVariantIds ?? []).filter(
+                            (id) => id !== preset.vesselId && vessels.some((v) => v.id === id)
+                          );
+                          return metrics.vessel && extraVariants.length > 0 ? (
+                            <span className="block text-[11px] text-[#9E421B] font-medium">
+                              +{extraVariants.length} variante(s) de envase habilitadas
+                            </span>
+                          ) : null;
+                        })()}
                       </div>
                     </div>
                     <span className="text-sm font-bold text-[#1F1612] shrink-0">
@@ -607,9 +609,17 @@ export default function FormulasView({
                     </label>
                     <select
                       value={draft.vesselId}
-                      onChange={(e) =>
-                        setDraft({ ...draft, vesselId: e.target.value })
-                      }
+                      onChange={(e) => {
+                        const nextVesselId = e.target.value;
+                        const nextVariants = nextVesselId
+                          ? Array.from(new Set([nextVesselId, ...(draft.vesselVariantIds ?? [])]))
+                          : [];
+                        setDraft({
+                          ...draft,
+                          vesselId: nextVesselId,
+                          vesselVariantIds: nextVariants,
+                        });
+                      }}
                       className="w-full rounded-xl border border-[#DFD1C4] bg-white px-3.5 py-2.5 text-sm"
                     >
                       <option value="">— Sin envase (ej. vela de molde / pilar) —</option>
@@ -721,7 +731,7 @@ export default function FormulasView({
 
                 <div className="space-y-2.5">
                   {draft.ingredients.map((line) => {
-                    const pricing = resolveFormulaLinePricing(line, supplies);
+                    const pricing = resolveLinePricing(line, supplies);
                     const cost = calculateProportionalCost({
                       packQuantity: pricing.packQuantity,
                       packUnit: pricing.packUnit,
@@ -852,6 +862,7 @@ export default function FormulasView({
                               </label>
                               <input
                                 type="text"
+                                required
                                 value={line.name}
                                 onChange={(e) =>
                                   updateIngredient(line.id, {

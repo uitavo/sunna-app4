@@ -130,7 +130,7 @@ export default function InitialInvestmentView({
     const existing = plan.toolSelections.find((t) => t.toolId === tool.id);
     const base = existing ?? {
       toolId: tool.id,
-      included: true,
+      included: tool.status === "En taller",
       quantity: tool.quantity,
       unitPrice: tool.unitPrice,
     };
@@ -173,6 +173,7 @@ export default function InitialInvestmentView({
 
   return (
     <div className="space-y-6">
+      <div className={showPrintModal ? "print:hidden space-y-6" : "space-y-6"}>
       {/* Encabezado */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
@@ -605,7 +606,7 @@ export default function InitialInvestmentView({
 
                       <div className="col-span-2 sm:col-span-3">
                         <label className="block text-[10px] font-semibold text-[#6E5D52] mb-1">
-                          Precio x presentación ({currency})
+                          Precio x presentación (COP base)
                         </label>
                         <input
                           type="number"
@@ -736,7 +737,7 @@ export default function InitialInvestmentView({
                 const sel = plan.toolSelections.find(
                   (t) => t.toolId === tool.id
                 );
-                const included = sel ? sel.included : true;
+                const included = sel ? sel.included : tool.status === "En taller";
                 const qty = sel ? sel.quantity : tool.quantity;
                 const price = sel ? sel.unitPrice : tool.unitPrice;
 
@@ -1007,10 +1008,12 @@ export default function InitialInvestmentView({
         </div>
       </div>
 
+      </div>
+
       {/* MODAL IMPRIMIBLE DE LISTA DE COMPRAS INICIAL */}
       {showPrintModal && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="w-full max-w-4xl rounded-[30px] bg-white border border-[#E5DCD3] p-8 shadow-2xl my-8 space-y-6 text-[#1F1612]">
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto print:static print:block print:bg-transparent print:p-0 print:overflow-visible">
+          <div className="w-full max-w-4xl rounded-[30px] bg-white border border-[#E5DCD3] p-8 shadow-2xl my-8 space-y-6 text-[#1F1612] print:max-w-none print:my-0 print:p-0 print:border-0 print:shadow-none print:rounded-none">
             <div className="flex items-start justify-between border-b border-[#EDE5DC] pb-4">
               <div>
                 <span className="text-xs font-mono font-bold text-[#DE541E]">

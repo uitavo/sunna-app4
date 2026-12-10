@@ -11,6 +11,7 @@ import {
 import {
   calculateNormalizedUnitCost,
   calculateProportionalCost,
+  convertQuantity,
   formatMoney,
   formatNumber,
   getDimensionLabel,
@@ -467,7 +468,7 @@ export default function InventoryView({
                   </div>
                   <div>
                     <label className="block text-[11px] text-[#78665B] mb-1">
-                      Precio presentación ({currency})
+                      Precio presentación (COP base)
                     </label>
                     <input
                       type="number"
@@ -539,12 +540,20 @@ export default function InventoryView({
                   </label>
                   <select
                     value={draft.stockUnit}
-                    onChange={(e) =>
+                    onChange={(e) => {
+                      const nextUnit = e.target.value as UnitCode;
+                      const density = draft.densityGPerMl ?? 1;
                       setDraft({
                         ...draft,
-                        stockUnit: e.target.value as UnitCode,
-                      })
-                    }
+                        stockQuantity: Number(
+                          convertQuantity(draft.stockQuantity, draft.stockUnit, nextUnit, density).toFixed(4)
+                        ),
+                        minStockQuantity: Number(
+                          convertQuantity(draft.minStockQuantity, draft.stockUnit, nextUnit, density).toFixed(4)
+                        ),
+                        stockUnit: nextUnit,
+                      });
+                    }}
                     className="w-full rounded-xl border border-[#E2D8CF] bg-white px-3 py-2 text-sm"
                   >
                     {UNITS_BY_DIMENSION[draft.dimension].map((u) => (
@@ -556,7 +565,7 @@ export default function InventoryView({
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-[#4A3B32] mb-1">
-                    Alerta stock mínimo
+                    Alerta stock mínimo ({UNIT_DEFINITIONS[draft.stockUnit].shortLabel})
                   </label>
                   <input
                     type="number"

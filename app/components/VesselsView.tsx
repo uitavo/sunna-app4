@@ -17,7 +17,7 @@ import {
   formatMoney,
   formatNumber,
   getCompatibleUnits,
-  resolveVesselMaterialPricing,
+  resolveLinePricing,
   UNIT_DEFINITIONS,
   UNITS_BY_DIMENSION,
 } from "../lib/units";
@@ -329,7 +329,7 @@ export default function VesselsView({
         {filtered.map((vessel) => {
           const unitCost = calculateVesselUnitCost(vessel, supplies);
           const linkedFormulas = formulas.filter(
-            (f) => f.vesselId === vessel.id
+            (f) => f.vesselId === vessel.id || (f.vesselVariantIds ?? []).includes(vessel.id)
           );
 
           return (
@@ -391,7 +391,7 @@ export default function VesselsView({
                     </p>
                     <div className="space-y-1.5">
                       {vessel.manufacturingMaterials.map((m) => {
-                        const pricing = resolveVesselMaterialPricing(m, supplies);
+                        const pricing = resolveLinePricing(m, supplies);
                         const c = calculateProportionalCost({
                           packQuantity: pricing.packQuantity,
                           packUnit: pricing.packUnit,
@@ -630,7 +630,7 @@ export default function VesselsView({
                   ) : (
                     <div className="space-y-3">
                       {draft.manufacturingMaterials.map((line) => {
-                        const pricing = resolveVesselMaterialPricing(
+                        const pricing = resolveLinePricing(
                           line,
                           supplies
                         );
@@ -748,6 +748,7 @@ export default function VesselsView({
                                   </label>
                                   <input
                                     type="text"
+                                    required
                                     value={line.name}
                                     onChange={(e) =>
                                       updateMaterialLine(line.id, {

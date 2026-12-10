@@ -1,7 +1,7 @@
-import {
+import type {
   BatchQuote,
   CandleFormulaPreset,
-  FormulaIngredientLine,
+  FormulaLineRole,
   InitialInvestmentPlan,
   MeasurementDimension,
   QuoteLineItem,
@@ -10,13 +10,65 @@ import {
   UnitCode,
   VesselItem,
   WorkshopTool,
-} from "./types";
+} from "./types.ts";
 import {
   calculateProportionalCost,
   calculateVesselUnitCost,
   convertQuantity,
-  resolveVesselMaterialPricing,
-} from "./units";
+  resolveLinePricing,
+} from "./units.ts";
+
+export function isBlendRole(role: FormulaLineRole): boolean {
+  return role === "cera" || role === "fragancia" || role === "aditivo";
+}
+
+/** Cálculo único de compra por presentaciones cerradas, cobertura y sobrante */
+export function computePackPurchase(params: {
+  requiredInPackUnit: number;
+  packQuantity: number;
+  packPrice: number;
+}): {
+  packsToBuy: number;
+  totalPurchasedInPackUnit: number;
+  leftoverInPackUnit: number;
+  purchaseTotalCost: number;
+} {
+  const { requiredInPackUnit, packQuantity, packPrice } = params;
+  if (requiredInPackUnit <= 0 || packQuantity <= 0) {
+    return {
+      packsToBuy: 0,
+      totalPurchasedInPackUnit: 0,
+      leftoverInPackUnit: 0,
+      purchaseTotalCost: 0,
+    };
+  }
+  const exactRatio = requiredInPackUnit / packQuantity;
+  const packsToBuy = Math.ceil(Number(exactRatio.toFixed(9)));
+  const totalPurchasedInPackUnit = packsToBuy * packQuantity;
+  const leftoverInPackUnit = Math.max(0, totalPurchasedInPackUnit - requiredInPackUnit);
+  const purchaseTotalCost = packsToBuy * Math.max(0, packPrice);
+  return {
+    packsToBuy,
+    totalPurchasedInPackUnit,
+    leftoverInPackUnit,
+    purchaseTotalCost,
+  };
+}
+
+export function nextQuoteCode(
+  existingQuotes: Pick<BatchQuote, "code">[],
+  year = new Date().getFullYear()
+): string {
+  let maxSeq = 0;
+  for (const q of existingQuotes) {
+    const match = q.code.match(/(\d+)$/);
+    if (match) {
+      const n = parseInt(match[1], 10);
+      if (n > maxSeq) maxSeq = n;
+    }
+  }
+  return `COT-${year}-${String(maxSeq + 1).padStart(3, "0")}`;
+}
 
 export interface FormulaMetrics {
   vessel: VesselItem | undefined;
@@ -31,29 +83,6 @@ export interface FormulaMetrics {
   ingredientsCost: number;
   totalUnitCost: number;
   lineCosts: Record<string, number>;
-}
-
-export function resolveFormulaLinePricing(
-  line: FormulaIngredientLine,
-  supplies: SupplyItem[]
-): { packQuantity: number; packUnit: UnitCode; packPrice: number; densityGPerMl: number } {
-  if (line.supplyId) {
-    const found = supplies.find((s) => s.id === line.supplyId);
-    if (found) {
-      return {
-        packQuantity: found.packQuantity,
-        packUnit: found.packUnit,
-        packPrice: found.packPrice,
-        densityGPerMl: found.densityGPerMl ?? line.densityGPerMl ?? 1,
-      };
-    }
-  }
-  return {
-    packQuantity: line.packQuantity,
-    packUnit: line.packUnit,
-    packPrice: line.packPrice,
-    densityGPerMl: line.densityGPerMl ?? 1,
-  };
 }
 
 export function getPresetAllowedVessels(
@@ -91,10 +120,9 @@ export function calculateFormulaMetrics(
   const lineCosts: Record<string, number> = {};
 
   for (const line of formula.ingredients) {
-    const pricing = resolveFormulaLinePricing(line, supplies);
-    const isBlend =
-      line.role === "cera" || line.role === "fragancia" || line.role === "aditivo";
-    const effectiveQty = isBlend ? line.quantityPerCandle * safeScale : line.quantityPerCandle;
+    const pricing = resolveLinePricing(line, supplies);
+    const scalable = isBlendRole(line.role);
+    const effectiveQty = scalable ? line.quantityPerCandle * safeScale : line.quantityPerCandle;
 
     const cost = calculateProportionalCost({
       packQuantity: pricing.packQuantity,
@@ -106,7 +134,7 @@ export function calculateFormulaMetrics(
     });
     lineCosts[line.id] = cost;
 
-    if (isBlend) {
+    if (scalable) {
       blendCost += cost;
       const inGrams = convertQuantity(
         effectiveQty,
@@ -165,7 +193,6 @@ export function calculateToolsSummary(tools: WorkshopTool[]) {
   return {
     activeWorkshopValue,
     pendingBudgetValue,
-    totalCatalogValue: activeWorkshopValue + pendingBudgetValue,
     amortizationPerCandle,
     activeCount,
     pendingCount,
@@ -183,7 +210,7 @@ export function buildVesselQuoteLines(
     const vesselExtraCostPerCandle =
       (vessel.extraManufacturingCost || 0) * vesselQtyPerCandle;
     const lines: QuoteLineItem[] = vessel.manufacturingMaterials.map((vm, idx) => {
-      const pricing = resolveVesselMaterialPricing(vm, supplies);
+      const pricing = resolveLinePricing(vm, supplies);
       const qty = vm.quantityUsed * vesselQtyPerCandle;
       return {
         id: `ql-vm-${Date.now()}-${idx}`,
@@ -193,6 +220,7 @@ export function buildVesselQuoteLines(
         name: `${vm.name} (${vessel.name})`,
         roleLabel: `Insumo Envase (${vessel.materialType})`,
         dimension: vm.dimension,
+        isScalableBlend: false,
         packQuantity: pricing.packQuantity,
         packUnit: pricing.packUnit,
         packPrice: pricing.packPrice,
@@ -215,6 +243,7 @@ export function buildVesselQuoteLines(
         name: `${vessel.name} (${vessel.materialType})`,
         roleLabel: `Envase (${vessel.materialType})`,
         dimension: "count",
+        isScalableBlend: false,
         packQuantity: vessel.purchasePackQuantity,
         packUnit: vessel.purchasePackUnit,
         packPrice: vessel.purchasePackPrice,
@@ -231,26 +260,26 @@ export function buildQuoteFromPreset(params: {
   vessels: VesselItem[];
   supplies: SupplyItem[];
   tools: WorkshopTool[];
+  existingQuotes?: Pick<BatchQuote, "code">[];
   overrideVesselId?: string;
   blendScaleFactor?: number;
   batchSize?: number;
   clientName?: string;
-  quoteIndex?: number;
 }): BatchQuote {
   const {
     preset,
     vessels,
     supplies,
     tools,
+    existingQuotes = [],
     overrideVesselId,
     blendScaleFactor = 1,
     batchSize = 50,
     clientName = "",
-    quoteIndex = 1,
   } = params;
 
   const safeScale = blendScaleFactor > 0 ? blendScaleFactor : 1;
-  const roleLabels: Record<string, string> = {
+  const roleLabels: Record<FormulaLineRole, string> = {
     cera: "Cera",
     fragancia: "Fragancia",
     pabilo: "Pabilo / Accesorio",
@@ -260,10 +289,9 @@ export function buildQuoteFromPreset(params: {
   };
 
   const lines: QuoteLineItem[] = preset.ingredients.map((ing, idx) => {
-    const pricing = resolveFormulaLinePricing(ing, supplies);
-    const isBlend =
-      ing.role === "cera" || ing.role === "fragancia" || ing.role === "aditivo";
-    const scaledQty = isBlend
+    const pricing = resolveLinePricing(ing, supplies);
+    const scalable = isBlendRole(ing.role);
+    const scaledQty = scalable
       ? Number((ing.quantityPerCandle * safeScale).toFixed(3))
       : ing.quantityPerCandle;
     return {
@@ -273,6 +301,7 @@ export function buildQuoteFromPreset(params: {
       name: ing.name,
       roleLabel: roleLabels[ing.role] ?? "Ingrediente",
       dimension: ing.dimension,
+      isScalableBlend: scalable,
       packQuantity: pricing.packQuantity,
       packUnit: pricing.packUnit,
       packPrice: pricing.packPrice,
@@ -291,11 +320,10 @@ export function buildQuoteFromPreset(params: {
 
   const toolsSummary = calculateToolsSummary(tools);
   const today = new Date().toISOString().slice(0, 10);
-  const padded = String(quoteIndex).padStart(3, "0");
 
   return {
     id: `qt-${Date.now()}`,
-    code: `COT-2026-${padded}`,
+    code: nextQuoteCode(existingQuotes),
     title: `Lote ${batchSize} und — ${preset.name}${vessel ? ` (${vessel.materialType})` : ""}`,
     clientName,
     presetId: preset.id,
@@ -333,9 +361,11 @@ export function applyQuoteVesselOrScaleChange(params: {
   const nonVesselLines = quote.lines
     .filter((l) => l.sourceType !== "vessel_ready" && l.sourceType !== "vessel_material")
     .map((l) => {
-      const isScalableBlend =
-        l.dimension !== "count" && l.sourceType === "formula_ingredient";
-      if (!isScalableBlend) return l;
+      const scalable =
+        l.isScalableBlend !== undefined
+          ? l.isScalableBlend
+          : l.dimension !== "count" && l.sourceType === "formula_ingredient";
+      if (!scalable) return l;
       const baseQty =
         l.baseQuantityPerCandle !== undefined
           ? l.baseQuantityPerCandle
@@ -401,7 +431,7 @@ export function calculateQuoteMetrics(
   let fullPacksTotalPurchaseBudget = 0;
 
   const computedLines: QuoteLineComputed[] = quote.lines.map((line) => {
-    const appliesWaste = line.dimension !== "count";
+    const appliesWaste = UNIT_IS_CONTINUOUS(line.unitPerCandle, line.dimension);
     const multiplier = appliesWaste ? safeBatch * wasteFactor : safeBatch;
 
     const costPerCandleBase = calculateProportionalCost({
@@ -424,13 +454,11 @@ export function calculateQuoteMetrics(
     const proportionalBatchCost =
       line.packQuantity > 0 ? (totalRequiredInPackUnit / line.packQuantity) * line.packPrice : 0;
 
-    const exactRatio =
-      line.packQuantity > 0 ? totalRequiredInPackUnit / line.packQuantity : 0;
-    const packsToBuy =
-      line.packQuantity > 0 ? Math.ceil(Number(exactRatio.toFixed(9))) : 0;
-    const totalPurchasedInPackUnit = packsToBuy * line.packQuantity;
-    const leftoverInPackUnit = Math.max(0, totalPurchasedInPackUnit - totalRequiredInPackUnit);
-    const fullPacksPurchaseCost = packsToBuy * line.packPrice;
+    const packBuy = computePackPurchase({
+      requiredInPackUnit: totalRequiredInPackUnit,
+      packQuantity: line.packQuantity,
+      packPrice: line.packPrice,
+    });
 
     let availableStockInPackUnit: number | null = null;
     let shortfallInPackUnit = 0;
@@ -448,7 +476,7 @@ export function calculateQuoteMetrics(
     }
 
     rawMaterialsBatchCost += proportionalBatchCost;
-    fullPacksTotalPurchaseBudget += fullPacksPurchaseCost;
+    fullPacksTotalPurchaseBudget += packBuy.purchaseTotalCost;
 
     return {
       line,
@@ -456,10 +484,10 @@ export function calculateQuoteMetrics(
       totalRequiredInDoseUnit,
       totalRequiredInPackUnit,
       proportionalBatchCost,
-      packsToBuy,
-      totalPurchasedInPackUnit,
-      leftoverInPackUnit,
-      fullPacksPurchaseCost,
+      packsToBuy: packBuy.packsToBuy,
+      totalPurchasedInPackUnit: packBuy.totalPurchasedInPackUnit,
+      leftoverInPackUnit: packBuy.leftoverInPackUnit,
+      fullPacksPurchaseCost: packBuy.purchaseTotalCost,
       availableStockInPackUnit,
       shortfallInPackUnit,
     };
@@ -476,13 +504,10 @@ export function calculateQuoteMetrics(
   const unitProductionCost = totalBatchProductionCost / safeBatch;
 
   const marginPct = Math.max(0, quote.marginPercent || 0);
-  let suggestedUnitPrice = unitProductionCost;
-  if (quote.pricingMethod === "margin") {
-    const capped = Math.min(95, marginPct);
-    suggestedUnitPrice = unitProductionCost / (1 - capped / 100);
-  } else {
-    suggestedUnitPrice = unitProductionCost * (1 + marginPct / 100);
-  }
+  const suggestedUnitPrice =
+    quote.pricingMethod === "margin"
+      ? unitProductionCost / (1 - Math.min(95, marginPct) / 100)
+      : unitProductionCost * (1 + marginPct / 100);
 
   const totalQuotedPrice = suggestedUnitPrice * safeBatch;
   const netBatchProfit = totalQuotedPrice - totalBatchProductionCost;
@@ -507,6 +532,10 @@ export function calculateQuoteMetrics(
   };
 }
 
+function UNIT_IS_CONTINUOUS(_unit: UnitCode, dimension: MeasurementDimension): boolean {
+  return dimension !== "count";
+}
+
 /** --- CÁLCULO CONSOLIDADO DE INVERSIÓN INICIAL --- */
 
 export interface ConsolidatedInvestmentRequirement {
@@ -518,13 +547,11 @@ export interface ConsolidatedInvestmentRequirement {
   categoryLabel: SupplyCategory | string;
   dimension: MeasurementDimension;
   densityGPerMl: number;
-  grossRequiredBase: number;
   baseUnit: UnitCode;
   packQuantity: number;
   packUnit: UnitCode;
   packPrice: number;
   grossRequiredInPackUnit: number;
-  deductedStockInPackUnit: number;
   netRequiredInPackUnit: number;
   packsToBuy: number;
   totalPurchasedInPackUnit: number;
@@ -558,9 +585,7 @@ export interface InitialInvestmentMetrics {
   totalInitialInvestment: number;
   proportionalProductionCost: number;
   leftoverStockValue: number;
-  averageDirectCostPerCandle: number;
   projectedBatchRevenue: number;
-  projectedGrossProfitOverConsumed: number;
 }
 
 export function calculateInitialInvestment(params: {
@@ -609,7 +634,10 @@ export function calculateInitialInvestment(params: {
   }) => {
     if (arg.usedQty <= 0) return;
     const inv = arg.supplyId ? supplies.find((s) => s.id === arg.supplyId) : undefined;
-    const key = inv ? `supply:${inv.id}` : `custom:${arg.fallbackName.toLowerCase()}`;
+    const cleanName = (arg.fallbackName || "insumo-libre").trim();
+    const key = inv
+      ? `supply:${inv.id}`
+      : `custom:${cleanName.toLowerCase()}:${arg.packQuantity}:${arg.packUnit}:${arg.packPrice}`;
     const dim = inv ? inv.dimension : arg.dimension;
     const baseUnit: UnitCode = dim === "weight" ? "g" : dim === "volume" ? "ml" : "und";
     const density = inv?.densityGPerMl ?? arg.densityGPerMl ?? 1;
@@ -625,7 +653,7 @@ export function calculateInitialInvestment(params: {
       supplyMap.set(key, {
         key,
         supplyId: inv?.id,
-        name: inv?.name ?? arg.fallbackName,
+        name: inv?.name ?? cleanName,
         categoryLabel: inv?.category ?? arg.categoryLabel,
         dimension: dim,
         baseUnit,
@@ -660,7 +688,7 @@ export function calculateInitialInvestment(params: {
       );
     }
 
-    const roleCat: Record<string, string> = {
+    const roleCat: Record<FormulaLineRole, string> = {
       cera: "Ceras",
       fragancia: "Fragancias",
       pabilo: "Pabilos y Accesorios",
@@ -670,10 +698,10 @@ export function calculateInitialInvestment(params: {
     };
 
     for (const ing of preset.ingredients) {
-      const pricing = resolveFormulaLinePricing(ing, supplies);
-      const isBlend =
-        ing.role === "cera" || ing.role === "fragancia" || ing.role === "aditivo";
-      const perCandle = isBlend ? ing.quantityPerCandle * safeScale : ing.quantityPerCandle;
+      const pricing = resolveLinePricing(ing, supplies);
+      const perCandle = isBlendRole(ing.role)
+        ? ing.quantityPerCandle * safeScale
+        : ing.quantityPerCandle;
       addSupplyNeed({
         supplyId: ing.supplyId,
         fallbackName: ing.name,
@@ -722,7 +750,7 @@ export function calculateInitialInvestment(params: {
 
     if (vessel.requiresManufacturing) {
       for (const vm of vessel.manufacturingMaterials) {
-        const pricing = resolveVesselMaterialPricing(vm, supplies);
+        const pricing = resolveLinePricing(vm, supplies);
         addSupplyNeed({
           supplyId: vm.supplyId,
           fallbackName: vm.name,
@@ -753,15 +781,15 @@ export function calculateInitialInvestment(params: {
         ? convertQuantity(vessel.stockUnits || 0, "und", packUnit, 1)
         : 0;
       const netInPackUnit = Math.max(0, grossInPackUnit - stockInPackUnit);
-      const ratio = netInPackUnit / packQuantity;
-      const packsToBuy = netInPackUnit > 0 ? Math.ceil(Number(ratio.toFixed(9))) : 0;
-      const totalPurchased = packsToBuy * packQuantity;
-      const leftover = Math.max(0, totalPurchased - netInPackUnit);
-      const purchaseTotalCost = packsToBuy * packPrice;
+      const packBuy = computePackPurchase({
+        requiredInPackUnit: netInPackUnit,
+        packQuantity,
+        packPrice,
+      });
       const proportionalConsumedCost = (grossInPackUnit / packQuantity) * packPrice;
-      const leftoverValue = (leftover / packQuantity) * packPrice;
+      const leftoverValue = (packBuy.leftoverInPackUnit / packQuantity) * packPrice;
 
-      readyVesselsPurchaseTotal += purchaseTotalCost;
+      readyVesselsPurchaseTotal += packBuy.purchaseTotalCost;
       readyVesselsConsumedCost += proportionalConsumedCost;
       readyVesselsLeftoverValue += leftoverValue;
 
@@ -773,18 +801,16 @@ export function calculateInitialInvestment(params: {
         categoryLabel: `Envase ${vessel.materialType}`,
         dimension: "count",
         densityGPerMl: 1,
-        grossRequiredBase: totalUnits,
         baseUnit: "und",
         packQuantity,
         packUnit,
         packPrice,
         grossRequiredInPackUnit: grossInPackUnit,
-        deductedStockInPackUnit: Math.min(grossInPackUnit, stockInPackUnit),
         netRequiredInPackUnit: netInPackUnit,
-        packsToBuy,
-        totalPurchasedInPackUnit: totalPurchased,
-        leftoverInPackUnit: leftover,
-        purchaseTotalCost,
+        packsToBuy: packBuy.packsToBuy,
+        totalPurchasedInPackUnit: packBuy.totalPurchasedInPackUnit,
+        leftoverInPackUnit: packBuy.leftoverInPackUnit,
+        purchaseTotalCost: packBuy.purchaseTotalCost,
         proportionalConsumedCost,
         leftoverInventoryValue: leftoverValue,
         usedBySources: [
@@ -817,16 +843,16 @@ export function calculateInitialInvestment(params: {
       ? convertQuantity(acc.stockQuantity, acc.stockUnit, packUnit, acc.densityGPerMl)
       : 0;
     const netInPackUnit = Math.max(0, grossInPackUnit - stockInPackUnit);
-    const ratio = netInPackUnit / packQuantity;
-    const packsToBuy = netInPackUnit > 0 ? Math.ceil(Number(ratio.toFixed(9))) : 0;
-    const totalPurchased = packsToBuy * packQuantity;
-    const leftover = Math.max(0, totalPurchased - netInPackUnit);
+    const packBuy = computePackPurchase({
+      requiredInPackUnit: netInPackUnit,
+      packQuantity,
+      packPrice,
+    });
 
-    const purchaseTotalCost = packsToBuy * packPrice;
     const proportionalConsumedCost = (grossInPackUnit / packQuantity) * packPrice;
-    const leftoverValue = (leftover / packQuantity) * packPrice;
+    const leftoverValue = (packBuy.leftoverInPackUnit / packQuantity) * packPrice;
 
-    suppliesPurchaseTotal += purchaseTotalCost;
+    suppliesPurchaseTotal += packBuy.purchaseTotalCost;
     suppliesConsumedCost += proportionalConsumedCost;
     suppliesLeftoverValue += leftoverValue;
 
@@ -838,18 +864,16 @@ export function calculateInitialInvestment(params: {
       categoryLabel: acc.categoryLabel,
       dimension: acc.dimension,
       densityGPerMl: acc.densityGPerMl,
-      grossRequiredBase: acc.grossBase,
       baseUnit: acc.baseUnit,
       packQuantity,
       packUnit,
       packPrice,
       grossRequiredInPackUnit: grossInPackUnit,
-      deductedStockInPackUnit: Math.min(grossInPackUnit, stockInPackUnit),
       netRequiredInPackUnit: netInPackUnit,
-      packsToBuy,
-      totalPurchasedInPackUnit: totalPurchased,
-      leftoverInPackUnit: leftover,
-      purchaseTotalCost,
+      packsToBuy: packBuy.packsToBuy,
+      totalPurchasedInPackUnit: packBuy.totalPurchasedInPackUnit,
+      leftoverInPackUnit: packBuy.leftoverInPackUnit,
+      purchaseTotalCost: packBuy.purchaseTotalCost,
       proportionalConsumedCost,
       leftoverInventoryValue: leftoverValue,
       usedBySources: Array.from(acc.sources),
@@ -860,7 +884,8 @@ export function calculateInitialInvestment(params: {
   let selectedToolsCount = 0;
   for (const tool of tools) {
     const sel = plan.toolSelections.find((t) => t.toolId === tool.id);
-    const included = sel ? sel.included : true;
+    // Herramientas nuevas marcadas "Presupuestado" no se cobran por defecto hasta activarlas
+    const included = sel ? sel.included : tool.status === "En taller";
     if (!included) continue;
     const qty = Math.max(0, sel ? sel.quantity : tool.quantity);
     const price = Math.max(0, sel ? sel.unitPrice : tool.unitPrice);
@@ -881,13 +906,10 @@ export function calculateInitialInvestment(params: {
   const proportionalProductionCost =
     suppliesConsumedCost + readyVesselsConsumedCost + manufacturedVesselsExtraCostTotal;
   const leftoverStockValue = suppliesLeftoverValue + readyVesselsLeftoverValue;
-  const averageDirectCostPerCandle =
-    totalCandlesCount > 0 ? proportionalProductionCost / totalCandlesCount : 0;
 
   const cappedMargin = Math.min(90, Math.max(0, plan.projectedMarginPercent || 50));
   const projectedBatchRevenue =
     totalCandlesCount > 0 ? proportionalProductionCost / (1 - cappedMargin / 100) : 0;
-  const projectedGrossProfitOverConsumed = projectedBatchRevenue - proportionalProductionCost;
 
   return {
     totalCandlesCount,
@@ -904,8 +926,6 @@ export function calculateInitialInvestment(params: {
     totalInitialInvestment,
     proportionalProductionCost,
     leftoverStockValue,
-    averageDirectCostPerCandle,
     projectedBatchRevenue,
-    projectedGrossProfitOverConsumed,
   };
 }

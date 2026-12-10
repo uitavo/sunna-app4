@@ -6,7 +6,7 @@ import {
   SupplyItem,
   VesselItem,
   WorkshopTool,
-} from "./types";
+} from "./types.ts";
 
 export const INITIAL_VESSEL_TYPES: string[] = [
   "Vidrio",
@@ -332,7 +332,6 @@ export const INITIAL_FORMULAS: CandleFormulaPreset[] = [
     vesselVariantIds: ["ves-cemento-terracota", "ves-vidrio-ambar", "ves-yeso-arena"],
     vesselQuantityPerCandle: 3,
     cureDays: 12,
-    burnHours: 48,
     accentTone: "terracotta",
     updatedAt: "2026-12-08",
     ingredients: [
@@ -402,7 +401,6 @@ export const INITIAL_FORMULAS: CandleFormulaPreset[] = [
     vesselVariantIds: ["ves-cemento-terracota", "ves-vidrio-ambar", "ves-yeso-arena"],
     vesselQuantityPerCandle: 1,
     cureDays: 12,
-    burnHours: 48,
     accentTone: "peach",
     updatedAt: "2026-12-08",
     ingredients: [
@@ -472,7 +470,6 @@ export const INITIAL_FORMULAS: CandleFormulaPreset[] = [
     vesselVariantIds: ["ves-cemento-terracota", "ves-vidrio-ambar", "ves-yeso-arena"],
     vesselQuantityPerCandle: 1,
     cureDays: 12,
-    burnHours: 48,
     accentTone: "sage",
     updatedAt: "2026-12-08",
     ingredients: [
@@ -654,6 +651,8 @@ export const INITIAL_QUOTES: BatchQuote[] = [
             ? "Fragancia"
             : "Pabilo / Accesorio",
         dimension: ing.dimension,
+        isScalableBlend: ing.role === "cera" || ing.role === "fragancia" || ing.role === "aditivo",
+        baseQuantityPerCandle: ing.quantityPerCandle,
         packQuantity: ing.packQuantity,
         packUnit: ing.packUnit,
         packPrice: ing.packPrice,

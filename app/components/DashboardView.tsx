@@ -16,7 +16,6 @@ import {
 } from "../lib/calculations";
 import {
   calculateProportionalCost,
-  convertQuantity,
   formatMoney,
   formatNumber,
   UNIT_DEFINITIONS,
@@ -77,14 +76,7 @@ export default function DashboardView({
     return acc + val;
   }, 0);
 
-  const lowStockItems = supplies.filter((item) => {
-    const stockBase = convertQuantity(
-      item.stockQuantity,
-      item.stockUnit,
-      item.stockUnit
-    );
-    return stockBase <= item.minStockQuantity;
-  });
+  const lowStockItems = supplies.filter((item) => item.stockQuantity <= item.minStockQuantity);
 
   const toolsSummary = calculateToolsSummary(tools);
 
