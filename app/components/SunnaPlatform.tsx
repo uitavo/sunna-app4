@@ -939,7 +939,7 @@ export default function SunnaPlatform() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => supabase.auth.signOut()}
+                  onClick={() => supabase?.auth.signOut()}
                   className="w-full rounded-full border border-[#E4DAD0] py-2 text-xs font-semibold text-[#6D5D53] hover:bg-[#F5EFEA] cursor-pointer"
                 >
                   Cerrar sesión
