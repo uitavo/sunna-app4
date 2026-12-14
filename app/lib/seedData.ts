@@ -1,9 +1,10 @@
 import {
   BatchQuote,
   CandleFormulaPreset,
-  InitialInvestmentPlan,
   FormulaIngredientLine,
+  InitialInvestmentPlan,
   SupplyItem,
+  SupplyPresentation,
   VesselItem,
   WorkshopTool,
 } from "./types.ts";
@@ -11,6 +12,7 @@ import {
 export const INITIAL_VESSEL_TYPES: string[] = [
   "Vidrio",
   "Cemento",
+  "Microcemento",
   "Yeso",
   "Concreto",
   "Cerámica",
@@ -18,27 +20,38 @@ export const INITIAL_VESSEL_TYPES: string[] = [
   "Madera",
 ];
 
-const ESENCIAS_BASE: { id: string; name: string; packPrice?: number; stockG?: number }[] = [
+export const STANDARD_ESSENCE_PRESENTATIONS: SupplyPresentation[] = [
+  { packQuantity: 60, packUnit: "g", packPrice: 16000 },
+  { packQuantity: 120, packUnit: "g", packPrice: 25000 },
+  { packQuantity: 250, packUnit: "g", packPrice: 43000 },
+];
+
+export const GINGER_ESSENCE_PRESENTATIONS: SupplyPresentation[] = [
+  { packQuantity: 120, packUnit: "g", packPrice: 52900 },
+  { packQuantity: 250, packUnit: "g", packPrice: 91900 },
+];
+
+const ESENCIAS_BASE: { id: string; name: string; isGinger?: boolean; stockG?: number }[] = [
   // Vela Focus
-  { id: "sup-esencia-romero", name: "Esencia de Romero", packPrice: 88000, stockG: 500 },
-  { id: "sup-esencia-eucalipto", name: "Esencia de Eucalipto", packPrice: 85000, stockG: 500 },
-  { id: "sup-esencia-menta", name: "Esencia de Menta", packPrice: 89000, stockG: 450 },
-  { id: "sup-esencia-limon", name: "Esencia de Limón", packPrice: 82000, stockG: 500 },
-  { id: "sup-esencia-cedro", name: "Esencia de Cedro", packPrice: 94000, stockG: 600 },
-  { id: "sup-esencia-bosque", name: "Esencia de Bosque", packPrice: 96000, stockG: 400 },
+  { id: "sup-esencia-romero", name: "Esencia de Romero", stockG: 250 },
+  { id: "sup-esencia-eucalipto", name: "Esencia de Eucalipto", stockG: 250 },
+  { id: "sup-esencia-menta", name: "Esencia de Menta", stockG: 250 },
+  { id: "sup-esencia-limon", name: "Esencia de Limón", stockG: 250 },
+  { id: "sup-esencia-cedro", name: "Esencia de Cedro", stockG: 250 },
+  { id: "sup-esencia-bosque", name: "Esencia de Bosque", stockG: 250 },
   // Vela Energy
-  { id: "sup-esencia-naranja", name: "Esencia de Naranja", packPrice: 80000, stockG: 500 },
-  { id: "sup-esencia-jengibre", name: "Esencia de Jengibre", packPrice: 95000, stockG: 420 },
-  { id: "sup-esencia-limoncillo", name: "Esencia de Limoncillo", packPrice: 84000, stockG: 500 },
-  { id: "sup-esencia-hierbabuena", name: "Esencia de Hierbabuena", packPrice: 88000, stockG: 450 },
-  { id: "sup-esencia-canela", name: "Esencia de Canela", packPrice: 90000, stockG: 400 },
+  { id: "sup-esencia-naranja", name: "Esencia de Naranja", stockG: 250 },
+  { id: "sup-esencia-jengibre", name: "Esencia de Jengibre", isGinger: true, stockG: 250 },
+  { id: "sup-esencia-limoncillo", name: "Esencia de Limoncillo", stockG: 250 },
+  { id: "sup-esencia-hierbabuena", name: "Esencia de Hierbabuena", stockG: 250 },
+  { id: "sup-esencia-canela", name: "Esencia de Canela", stockG: 250 },
   // Vela Relax
-  { id: "sup-esencia-lavanda", name: "Esencia de Lavanda", packPrice: 94000, stockG: 550 },
-  { id: "sup-esencia-sandalo", name: "Esencia de Sándalo", packPrice: 98000, stockG: 480 },
-  { id: "sup-esencia-bergamota", name: "Esencia de Bergamota", packPrice: 95000, stockG: 450 },
-  { id: "sup-esencia-jazmin", name: "Esencia de Jazmín", packPrice: 99000, stockG: 420 },
-  { id: "sup-esencia-vainilla", name: "Esencia de Vainilla", packPrice: 92000, stockG: 500 },
-  { id: "sup-esencia-manzanilla", name: "Esencia de Manzanilla", packPrice: 91000, stockG: 380 },
+  { id: "sup-esencia-lavanda", name: "Esencia de Lavanda", stockG: 250 },
+  { id: "sup-esencia-sandalo", name: "Esencia de Sándalo", stockG: 250 },
+  { id: "sup-esencia-bergamota", name: "Esencia de Bergamota", stockG: 250 },
+  { id: "sup-esencia-jazmin", name: "Esencia de Jazmín", stockG: 250 },
+  { id: "sup-esencia-vainilla", name: "Esencia de Vainilla", stockG: 250 },
+  { id: "sup-esencia-manzanilla", name: "Esencia de Manzanilla", stockG: 250 },
 ];
 
 export const INITIAL_SUPPLIES: SupplyItem[] = [
@@ -70,22 +83,31 @@ export const INITIAL_SUPPLIES: SupplyItem[] = [
     supplier: "Botánica Insumos",
     notes: "Proporción 20% en mezcla base (44 g por vela de 220 g de cera).",
   },
-  ...ESENCIAS_BASE.map(
-    (e): SupplyItem => ({
+  ...ESENCIAS_BASE.map((e): SupplyItem => {
+    const formats = e.isGinger
+      ? GINGER_ESSENCE_PRESENTATIONS
+      : STANDARD_ESSENCE_PRESENTATIONS;
+    // Formato base inicial de 120 g (presente en todas las esencias, incluida jengibre)
+    const defaultFormat = formats.find((f) => f.packQuantity === 120) ?? formats[0];
+    return {
       id: e.id,
       name: e.name,
       category: "Fragancias",
       dimension: "weight",
-      packQuantity: 500,
-      packUnit: "g",
-      packPrice: e.packPrice ?? 90000,
-      stockQuantity: e.stockG ?? 500,
+      packQuantity: defaultFormat.packQuantity,
+      packUnit: defaultFormat.packUnit,
+      packPrice: defaultFormat.packPrice,
+      presentations: formats,
+      stockQuantity: e.stockG ?? 250,
       stockUnit: "g",
-      minStockQuantity: 120,
+      minStockQuantity: 60,
       densityGPerMl: 0.98,
       supplier: "Casa Aromática",
-    })
-  ),
+      notes: e.isGinger
+        ? "Formatos disponibles: 120 g ($52.900) y 250 g ($91.900)."
+        : "Formatos disponibles: 60 g ($16.000), 120 g ($25.000) y 250 g ($43.000).",
+    };
+  }),
   {
     id: "sup-mecha-madera",
     name: "Mecha de madera",
@@ -114,6 +136,23 @@ export const INITIAL_SUPPLIES: SupplyItem[] = [
     notes: "Base / clip metálico porta-mecha.",
   },
   {
+    id: "sup-calcomania",
+    name: "Calcomanía",
+    category: "Empaque y Etiquetas",
+    dimension: "count",
+    packQuantity: 100,
+    packUnit: "und",
+    packPrice: 12500,
+    presentations: [
+      { packQuantity: 100, packUnit: "und", packPrice: 12500 },
+      { packQuantity: 1, packUnit: "und", packPrice: 125 },
+    ],
+    stockQuantity: 100,
+    stockUnit: "und",
+    minStockQuantity: 25,
+    notes: "Paquete de 100 unidades por $12.500 (costo unitario: $125 por calcomanía).",
+  },
+  {
     id: "sup-cemento-blanco",
     name: "Cemento Blanco Estructural Alta Pureza",
     category: "Insumos de Envase",
@@ -124,6 +163,33 @@ export const INITIAL_SUPPLIES: SupplyItem[] = [
     stockQuantity: 7.5,
     stockUnit: "kg",
     minStockQuantity: 4,
+  },
+  {
+    id: "sup-marmolina",
+    name: "Marmolina / Carbonato de Calcio",
+    category: "Insumos de Envase",
+    dimension: "weight",
+    packQuantity: 10,
+    packUnit: "kg",
+    packPrice: 25000,
+    stockQuantity: 8,
+    stockUnit: "kg",
+    minStockQuantity: 2,
+    notes: "Carga mineral para mezcla de microcemento (vaso y tapa).",
+  },
+  {
+    id: "sup-agua",
+    name: "Agua",
+    category: "Insumos de Envase",
+    dimension: "weight",
+    packQuantity: 1,
+    packUnit: "kg",
+    packPrice: 100,
+    stockQuantity: 20,
+    stockUnit: "kg",
+    minStockQuantity: 2,
+    densityGPerMl: 1,
+    notes: "Agua para hidratación de mezcla mineral (1 g = 1 ml).",
   },
   {
     id: "sup-yeso-ceramico",
@@ -176,6 +242,54 @@ export const INITIAL_SUPPLIES: SupplyItem[] = [
 ];
 
 export const INITIAL_VESSELS: VesselItem[] = [
+  {
+    id: "ves-microcemento-tapa",
+    name: "Envase Microcemento (Vaso y Tapa)",
+    materialType: "Microcemento",
+    waxCapacityG: 240,
+    requiresManufacturing: true,
+    purchasePackQuantity: 1,
+    purchasePackUnit: "und",
+    purchasePackPrice: 0,
+    manufacturingMaterials: [
+      {
+        id: "vm-mc-1",
+        supplyId: "sup-cemento-blanco",
+        name: "Cemento Blanco Estructural Alta Pureza",
+        dimension: "weight",
+        packQuantity: 10,
+        packUnit: "kg",
+        packPrice: 48000,
+        quantityUsed: 231,
+        unitUsed: "g",
+      },
+      {
+        id: "vm-mc-2",
+        supplyId: "sup-marmolina",
+        name: "Marmolina / Carbonato de Calcio",
+        dimension: "weight",
+        packQuantity: 10,
+        packUnit: "kg",
+        packPrice: 25000,
+        quantityUsed: 231,
+        unitUsed: "g",
+      },
+      {
+        id: "vm-mc-3",
+        supplyId: "sup-agua",
+        name: "Agua",
+        dimension: "weight",
+        packQuantity: 1,
+        packUnit: "kg",
+        packPrice: 100,
+        quantityUsed: 81,
+        unitUsed: "g",
+      },
+    ],
+    extraManufacturingCost: 0,
+    stockUnits: 12,
+    notes: "Pieza completa de vaso + tapa en microcemento (543 g mezcla húmeda total: 231 g cemento blanco, 231 g marmolina/carbonato de calcio y 81 g agua).",
+  },
   {
     id: "ves-cemento-terracota",
     name: "Envase Monolito Terracota 240g",
@@ -299,12 +413,19 @@ export const INITIAL_VESSELS: VesselItem[] = [
   },
 ];
 
+const ALL_VESSEL_IDS = [
+  "ves-microcemento-tapa",
+  "ves-cemento-terracota",
+  "ves-vidrio-ambar",
+  "ves-yeso-arena",
+];
+
 function essenceLine(
   id: string,
   supplyId: string,
   label: string,
   grams: number,
-  packPrice = 90000
+  isGinger = false
 ): FormulaIngredientLine {
   return {
     id,
@@ -312,12 +433,27 @@ function essenceLine(
     name: label,
     role: "fragancia",
     dimension: "weight",
-    packQuantity: 500,
+    packQuantity: 120,
     packUnit: "g",
-    packPrice,
+    packPrice: isGinger ? 52900 : 25000,
     quantityPerCandle: grams,
     unitPerCandle: "g",
     densityGPerMl: 0.98,
+  };
+}
+
+function stickerLine(id: string): FormulaIngredientLine {
+  return {
+    id,
+    supplyId: "sup-calcomania",
+    name: "Calcomanía",
+    role: "empaque",
+    dimension: "count",
+    packQuantity: 100,
+    packUnit: "und",
+    packPrice: 12500, // $12.500 / 100 und = $125 costo unitario por vela
+    quantityPerCandle: 1,
+    unitPerCandle: "und",
   };
 }
 
@@ -329,11 +465,11 @@ export const INITIAL_FORMULAS: CandleFormulaPreset[] = [
     description:
       "Blend herbal-cítrico de concentración con romero (30%), eucalipto (20%), menta (15%), limón (15%), cedro (15%) y bosque (5%) sobre base soya-coco 80/20.",
     vesselId: "ves-cemento-terracota",
-    vesselVariantIds: ["ves-cemento-terracota", "ves-vidrio-ambar", "ves-yeso-arena"],
+    vesselVariantIds: ALL_VESSEL_IDS,
     vesselQuantityPerCandle: 3,
     cureDays: 12,
     accentTone: "terracotta",
-    updatedAt: "2026-12-08",
+    updatedAt: "2026-12-13",
     ingredients: [
       {
         id: "fi-focus-1",
@@ -359,12 +495,12 @@ export const INITIAL_FORMULAS: CandleFormulaPreset[] = [
         quantityPerCandle: 44,
         unitPerCandle: "g",
       },
-      essenceLine("fi-focus-3", "sup-esencia-romero", "Esencia de Romero (30%)", 5.28, 88000),
-      essenceLine("fi-focus-4", "sup-esencia-eucalipto", "Esencia de Eucalipto (20%)", 3.52, 85000),
-      essenceLine("fi-focus-5", "sup-esencia-menta", "Esencia de Menta (15%)", 2.64, 89000),
-      essenceLine("fi-focus-6", "sup-esencia-limon", "Esencia de Limón (15%)", 2.64, 82000),
-      essenceLine("fi-focus-7", "sup-esencia-cedro", "Esencia de Cedro (15%)", 2.64, 94000),
-      essenceLine("fi-focus-8", "sup-esencia-bosque", "Esencia de Bosque (5%)", 0.88, 96000),
+      essenceLine("fi-focus-3", "sup-esencia-romero", "Esencia de Romero (30%)", 5.28),
+      essenceLine("fi-focus-4", "sup-esencia-eucalipto", "Esencia de Eucalipto (20%)", 3.52),
+      essenceLine("fi-focus-5", "sup-esencia-menta", "Esencia de Menta (15%)", 2.64),
+      essenceLine("fi-focus-6", "sup-esencia-limon", "Esencia de Limón (15%)", 2.64),
+      essenceLine("fi-focus-7", "sup-esencia-cedro", "Esencia de Cedro (15%)", 2.64),
+      essenceLine("fi-focus-8", "sup-esencia-bosque", "Esencia de Bosque (5%)", 0.88),
       {
         id: "fi-focus-9",
         supplyId: "sup-mecha-madera",
@@ -389,6 +525,7 @@ export const INITIAL_FORMULAS: CandleFormulaPreset[] = [
         quantityPerCandle: 2,
         unitPerCandle: "und",
       },
+      stickerLine("fi-focus-11"),
     ],
   },
   {
@@ -398,11 +535,11 @@ export const INITIAL_FORMULAS: CandleFormulaPreset[] = [
     description:
       "Sinergia revitalizante de naranja (25%), jengibre (22%), limoncillo (20%), hierbabuena (15%), cedro (15%) y canela (5%) sobre base soya-coco 80/20.",
     vesselId: "ves-vidrio-ambar",
-    vesselVariantIds: ["ves-cemento-terracota", "ves-vidrio-ambar", "ves-yeso-arena"],
+    vesselVariantIds: ALL_VESSEL_IDS,
     vesselQuantityPerCandle: 1,
     cureDays: 12,
     accentTone: "peach",
-    updatedAt: "2026-12-08",
+    updatedAt: "2026-12-13",
     ingredients: [
       {
         id: "fi-energy-1",
@@ -428,12 +565,12 @@ export const INITIAL_FORMULAS: CandleFormulaPreset[] = [
         quantityPerCandle: 44,
         unitPerCandle: "g",
       },
-      essenceLine("fi-energy-3", "sup-esencia-naranja", "Esencia de Naranja (25%)", 4.4, 80000),
-      essenceLine("fi-energy-4", "sup-esencia-jengibre", "Esencia de Jengibre (22%)", 3.87, 95000),
-      essenceLine("fi-energy-5", "sup-esencia-limoncillo", "Esencia de Limoncillo (20%)", 3.52, 84000),
-      essenceLine("fi-energy-6", "sup-esencia-hierbabuena", "Esencia de Hierbabuena (15%)", 2.64, 88000),
-      essenceLine("fi-energy-7", "sup-esencia-cedro", "Esencia de Cedro (15%)", 2.64, 94000),
-      essenceLine("fi-energy-8", "sup-esencia-canela", "Esencia de Canela (5%)", 0.88, 90000),
+      essenceLine("fi-energy-3", "sup-esencia-naranja", "Esencia de Naranja (25%)", 4.4),
+      essenceLine("fi-energy-4", "sup-esencia-jengibre", "Esencia de Jengibre (22%)", 3.87, true),
+      essenceLine("fi-energy-5", "sup-esencia-limoncillo", "Esencia de Limoncillo (20%)", 3.52),
+      essenceLine("fi-energy-6", "sup-esencia-hierbabuena", "Esencia de Hierbabuena (15%)", 2.64),
+      essenceLine("fi-energy-7", "sup-esencia-cedro", "Esencia de Cedro (15%)", 2.64),
+      essenceLine("fi-energy-8", "sup-esencia-canela", "Esencia de Canela (5%)", 0.88),
       {
         id: "fi-energy-9",
         supplyId: "sup-mecha-madera",
@@ -458,6 +595,7 @@ export const INITIAL_FORMULAS: CandleFormulaPreset[] = [
         quantityPerCandle: 1,
         unitPerCandle: "und",
       },
+      stickerLine("fi-energy-11"),
     ],
   },
   {
@@ -467,11 +605,11 @@ export const INITIAL_FORMULAS: CandleFormulaPreset[] = [
     description:
       "Acorde calmante floral-amaderado de lavanda (30%), sándalo (20%), bergamota (15%), jazmín (15%), vainilla (15%) y manzanilla (5%) sobre base soya-coco 80/20.",
     vesselId: "ves-yeso-arena",
-    vesselVariantIds: ["ves-cemento-terracota", "ves-vidrio-ambar", "ves-yeso-arena"],
+    vesselVariantIds: ALL_VESSEL_IDS,
     vesselQuantityPerCandle: 1,
     cureDays: 12,
     accentTone: "sage",
-    updatedAt: "2026-12-08",
+    updatedAt: "2026-12-13",
     ingredients: [
       {
         id: "fi-relax-1",
@@ -497,12 +635,12 @@ export const INITIAL_FORMULAS: CandleFormulaPreset[] = [
         quantityPerCandle: 44,
         unitPerCandle: "g",
       },
-      essenceLine("fi-relax-3", "sup-esencia-lavanda", "Esencia de Lavanda (30%)", 5.28, 94000),
-      essenceLine("fi-relax-4", "sup-esencia-sandalo", "Esencia de Sándalo (20%)", 3.52, 98000),
-      essenceLine("fi-relax-5", "sup-esencia-bergamota", "Esencia de Bergamota (15%)", 2.64, 95000),
-      essenceLine("fi-relax-6", "sup-esencia-jazmin", "Esencia de Jazmín (15%)", 2.64, 99000),
-      essenceLine("fi-relax-7", "sup-esencia-vainilla", "Esencia de Vainilla (15%)", 2.64, 92000),
-      essenceLine("fi-relax-8", "sup-esencia-manzanilla", "Esencia de Manzanilla (5%)", 0.88, 91000),
+      essenceLine("fi-relax-3", "sup-esencia-lavanda", "Esencia de Lavanda (30%)", 5.28),
+      essenceLine("fi-relax-4", "sup-esencia-sandalo", "Esencia de Sándalo (20%)", 3.52),
+      essenceLine("fi-relax-5", "sup-esencia-bergamota", "Esencia de Bergamota (15%)", 2.64),
+      essenceLine("fi-relax-6", "sup-esencia-jazmin", "Esencia de Jazmín (15%)", 2.64),
+      essenceLine("fi-relax-7", "sup-esencia-vainilla", "Esencia de Vainilla (15%)", 2.64),
+      essenceLine("fi-relax-8", "sup-esencia-manzanilla", "Esencia de Manzanilla (5%)", 0.88),
       {
         id: "fi-relax-9",
         supplyId: "sup-mecha-madera",
@@ -527,6 +665,7 @@ export const INITIAL_FORMULAS: CandleFormulaPreset[] = [
         quantityPerCandle: 1,
         unitPerCandle: "und",
       },
+      stickerLine("fi-relax-11"),
     ],
   },
 ];
@@ -637,7 +776,7 @@ export const INITIAL_QUOTES: BatchQuote[] = [
     pricingMethod: "margin",
     status: "Borrador",
     notes: "Cotización base generada a partir del preajuste Vela Energy.",
-    createdAt: "2026-12-08",
+    createdAt: "2026-12-13",
     lines: [
       ...INITIAL_FORMULAS[1].ingredients.map((ing, idx) => ({
         id: `ql-en-${idx + 1}`,
@@ -649,6 +788,8 @@ export const INITIAL_QUOTES: BatchQuote[] = [
             ? "Cera"
             : ing.role === "fragancia"
             ? "Fragancia"
+            : ing.role === "empaque"
+            ? "Empaque"
             : "Pabilo / Accesorio",
         dimension: ing.dimension,
         isScalableBlend: ing.role === "cera" || ing.role === "fragancia" || ing.role === "aditivo",
@@ -683,7 +824,7 @@ export const INITIAL_INVESTMENT_PLAN: InitialInvestmentPlan = {
     {
       id: "inv-c-1",
       presetId: "form-vela-focus",
-      vesselId: "ves-cemento-terracota",
+      vesselId: "ves-microcemento-tapa",
       quantity: 20,
       variantLabel: "Estándar (1x)",
       blendScale: 1,
@@ -714,8 +855,8 @@ export const INITIAL_INVESTMENT_PLAN: InitialInvestmentPlan = {
     },
   ],
   extraVessels: [
+    { vesselId: "ves-microcemento-tapa", extraQuantity: 6 },
     { vesselId: "ves-vidrio-ambar", extraQuantity: 8 },
-    { vesselId: "ves-cemento-terracota", extraQuantity: 4 },
   ],
   toolSelections: INITIAL_TOOLS.map((t) => ({
     toolId: t.id,
@@ -723,11 +864,7 @@ export const INITIAL_INVESTMENT_PLAN: InitialInvestmentPlan = {
     quantity: t.quantity,
     unitPrice: t.unitPrice,
   })),
-  packOverrides: {
-    "supply:sup-esencia-romero": { packQuantity: 120, packUnit: "g", packPrice: 28000 },
-    "supply:sup-esencia-naranja": { packQuantity: 512, packUnit: "g", packPrice: 82000 },
-    "supply:sup-esencia-lavanda": { packQuantity: 120, packUnit: "g", packPrice: 31000 },
-  },
+  packOverrides: {},
   wastePercent: 3,
   deductExistingStock: false,
   extraStartupCost: 0,

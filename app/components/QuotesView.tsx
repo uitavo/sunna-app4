@@ -713,30 +713,77 @@ export default function QuotesView({
 
                     {/* Pie informativo: Atajos de tamaño de presentación + Cantidad exacta de presentaciones a comprar */}
                     <div className="pt-2 border-t border-[#EFE7DF] space-y-2 text-[11px] text-[#6E5D52]">
-                      <div className="flex flex-wrap items-center gap-1">
-                        <span className="text-[#857468] mr-1">
-                          Tamaños rápidos:
-                        </span>
-                        {(line.dimension === "count"
-                          ? [1, 12, 24, 50, 100]
-                          : [6, 30, 60, 120, 250, 500, 512, 1000]
-                        ).map((sz) => (
-                          <button
-                            key={sz}
-                            type="button"
-                            onClick={() =>
-                              updateLine(line.id, { packQuantity: sz })
-                            }
-                            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold cursor-pointer ${
-                              line.packQuantity === sz
-                                ? "bg-[#E4571E] text-white"
-                                : "bg-white border border-[#E4D8CD] text-[#5C4B40] hover:border-[#E4571E]"
-                            }`}
-                          >
-                            {sz} {UNIT_DEFINITIONS[line.packUnit].shortLabel}
-                          </button>
-                        ))}
-                      </div>
+                      {(() => {
+                        const linkedSupply = line.supplyId
+                          ? supplies.find((s) => s.id === line.supplyId)
+                          : undefined;
+                        if (
+                          linkedSupply?.presentations &&
+                          linkedSupply.presentations.length > 0
+                        ) {
+                          return (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="text-[#857468] font-medium mr-1">
+                                Formatos proveedor:
+                              </span>
+                              {linkedSupply.presentations.map((pr, idx) => {
+                                const isActive =
+                                  line.packQuantity === pr.packQuantity &&
+                                  line.packUnit === pr.packUnit &&
+                                  line.packPrice === pr.packPrice;
+                                return (
+                                  <button
+                                    key={`${pr.packQuantity}-${pr.packUnit}-${idx}`}
+                                    type="button"
+                                    onClick={() =>
+                                      updateLine(line.id, {
+                                        packQuantity: pr.packQuantity,
+                                        packUnit: pr.packUnit,
+                                        packPrice: pr.packPrice,
+                                      })
+                                    }
+                                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold cursor-pointer ${
+                                      isActive
+                                        ? "bg-[#E4571E] text-white"
+                                        : "bg-white border border-[#E4D8CD] text-[#5C4B40] hover:border-[#E4571E]"
+                                    }`}
+                                  >
+                                    {formatNumber(pr.packQuantity)}{" "}
+                                    {UNIT_DEFINITIONS[pr.packUnit].shortLabel} ·{" "}
+                                    {formatMoney(pr.packPrice, currency)}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          );
+                        }
+                        return (
+                          <div className="flex flex-wrap items-center gap-1">
+                            <span className="text-[#857468] mr-1">
+                              Tamaños rápidos:
+                            </span>
+                            {(line.dimension === "count"
+                              ? [1, 12, 24, 50, 100]
+                              : [6, 30, 60, 120, 250, 500, 512, 1000]
+                            ).map((sz) => (
+                              <button
+                                key={sz}
+                                type="button"
+                                onClick={() =>
+                                  updateLine(line.id, { packQuantity: sz })
+                                }
+                                className={`rounded-full px-2 py-0.5 text-[10px] font-semibold cursor-pointer ${
+                                  line.packQuantity === sz
+                                    ? "bg-[#E4571E] text-white"
+                                    : "bg-white border border-[#E4D8CD] text-[#5C4B40] hover:border-[#E4571E]"
+                                }`}
+                              >
+                                {sz} {UNIT_DEFINITIONS[line.packUnit].shortLabel}
+                              </button>
+                            ))}
+                          </div>
+                        );
+                      })()}
 
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span>

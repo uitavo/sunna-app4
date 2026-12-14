@@ -9,6 +9,7 @@ import {
 import {
   applyQuoteVesselOrScaleChange,
   buildQuoteFromPreset,
+  calculateFormulaMetrics,
   calculateInitialInvestment,
   calculateQuoteMetrics,
   computePackPurchase,
@@ -134,4 +135,56 @@ test("nextQuoteCode no repite consecutivos tras borrar cotizaciones y conversió
 
   setActiveCurrencyRates({ COP: 1, USD: 4000, MXN: 200, EUR: 4500 });
   assert.equal(convertFromBaseCop(400000, "USD"), 100);
+});
+
+test("presentaciones de esencias, envase microcemento (vaso+tapa) y calcomanía ($125/vela)", () => {
+  const essences = INITIAL_SUPPLIES.filter((s) => s.category === "Fragancias");
+  assert.equal(essences.length, 17);
+
+  for (const ess of essences) {
+    assert.ok(ess.presentations && ess.presentations.length > 0);
+    if (ess.id === "sup-esencia-jengibre") {
+      assert.deepEqual(
+        ess.presentations.map((p) => [p.packQuantity, p.packPrice]),
+        [
+          [120, 52900],
+          [250, 91900],
+        ]
+      );
+    } else {
+      assert.deepEqual(
+        ess.presentations.map((p) => [p.packQuantity, p.packPrice]),
+        [
+          [60, 16000],
+          [120, 25000],
+          [250, 43000],
+        ]
+      );
+    }
+  }
+
+  // Envase Microcemento (Vaso y Tapa): 231g cemento blanco, 231g marmolina, 81g agua
+  const microVessel = INITIAL_VESSELS.find((v) => v.id === "ves-microcemento-tapa")!;
+  assert.ok(microVessel);
+  assert.equal(microVessel.requiresManufacturing, true);
+  assert.deepEqual(
+    microVessel.manufacturingMaterials.map((m) => [m.supplyId, m.quantityUsed, m.unitUsed]),
+    [
+      ["sup-cemento-blanco", 231, "g"],
+      ["sup-marmolina", 231, "g"],
+      ["sup-agua", 81, "g"],
+    ]
+  );
+
+  // Calcomanía: paquete de 100 und = $12.500 => $125 exactos por vela en todas las fórmulas
+  const stickerSupply = INITIAL_SUPPLIES.find((s) => s.id === "sup-calcomania")!;
+  assert.ok(stickerSupply);
+  assert.equal(stickerSupply.packPrice / stickerSupply.packQuantity, 125);
+
+  for (const formula of INITIAL_FORMULAS) {
+    const stickerIng = formula.ingredients.find((i) => i.supplyId === "sup-calcomania")!;
+    assert.ok(stickerIng, `Falta calcomanía en ${formula.name}`);
+    const metrics = calculateFormulaMetrics(formula, INITIAL_VESSELS, INITIAL_SUPPLIES);
+    assert.equal(metrics.lineCosts[stickerIng.id], 125);
+  }
 });

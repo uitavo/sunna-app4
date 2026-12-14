@@ -640,25 +640,74 @@ export default function InitialInvestmentView({
 
                     {/* Chips rápidos de tamaños habituales (6, 120, 512, etc.) + resumen de cobertura */}
                     <div className="pt-2 border-t border-[#EFE7DF] flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                      <div className="flex flex-wrap items-center gap-1">
-                        <span className="text-[#857468] mr-1">Tamaños rápidos:</span>
-                        {shortcuts.map((sz) => (
-                          <button
-                            key={sz}
-                            type="button"
-                            onClick={() =>
-                              updatePackOverride(req, { packQuantity: sz })
-                            }
-                            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold cursor-pointer ${
-                              req.packQuantity === sz
-                                ? "bg-[#E4571E] text-white"
-                                : "bg-white border border-[#E4D8CD] text-[#5C4B40] hover:border-[#E4571E]"
-                            }`}
-                          >
-                            {sz} {unitLabel}
-                          </button>
-                        ))}
-                      </div>
+                      {(() => {
+                        const linkedSupply = req.supplyId
+                          ? supplies.find((s) => s.id === req.supplyId)
+                          : undefined;
+                        if (
+                          linkedSupply?.presentations &&
+                          linkedSupply.presentations.length > 0
+                        ) {
+                          return (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="text-[#857468] font-medium mr-1">
+                                Formatos proveedor:
+                              </span>
+                              {linkedSupply.presentations.map((pr, idx) => {
+                                const isActive =
+                                  req.packQuantity === pr.packQuantity &&
+                                  req.packUnit === pr.packUnit &&
+                                  req.packPrice === pr.packPrice;
+                                return (
+                                  <button
+                                    key={`${pr.packQuantity}-${pr.packUnit}-${idx}`}
+                                    type="button"
+                                    onClick={() =>
+                                      updatePackOverride(req, {
+                                        packQuantity: pr.packQuantity,
+                                        packUnit: pr.packUnit,
+                                        packPrice: pr.packPrice,
+                                      })
+                                    }
+                                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold cursor-pointer ${
+                                      isActive
+                                        ? "bg-[#E4571E] text-white"
+                                        : "bg-white border border-[#E4D8CD] text-[#5C4B40] hover:border-[#E4571E]"
+                                    }`}
+                                  >
+                                    {formatNumber(pr.packQuantity)}{" "}
+                                    {UNIT_DEFINITIONS[pr.packUnit].shortLabel} ·{" "}
+                                    {formatMoney(pr.packPrice, currency)}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          );
+                        }
+                        return (
+                          <div className="flex flex-wrap items-center gap-1">
+                            <span className="text-[#857468] mr-1">
+                              Tamaños rápidos:
+                            </span>
+                            {shortcuts.map((sz) => (
+                              <button
+                                key={sz}
+                                type="button"
+                                onClick={() =>
+                                  updatePackOverride(req, { packQuantity: sz })
+                                }
+                                className={`rounded-full px-2 py-0.5 text-[10px] font-semibold cursor-pointer ${
+                                  req.packQuantity === sz
+                                    ? "bg-[#E4571E] text-white"
+                                    : "bg-white border border-[#E4D8CD] text-[#5C4B40] hover:border-[#E4571E]"
+                                }`}
+                              >
+                                {sz} {unitLabel}
+                              </button>
+                            ))}
+                          </div>
+                        );
+                      })()}
 
                       <span className="text-[#5C4B40]">
                         Necesitas{" "}

@@ -27,6 +27,12 @@ export type SupplyCategory =
   | "Insumos de Envase"
   | "Empaque y Etiquetas";
 
+export interface SupplyPresentation {
+  packQuantity: number;
+  packUnit: UnitCode;
+  packPrice: number;
+}
+
 export interface SupplyItem {
   id: string;
   name: string;
@@ -35,6 +41,8 @@ export interface SupplyItem {
   packQuantity: number;
   packUnit: UnitCode;
   packPrice: number;
+  /** Formatos comerciales disponibles del proveedor (ej. 60g, 120g, 250g con sus precios) */
+  presentations?: SupplyPresentation[];
   stockQuantity: number;
   stockUnit: UnitCode;
   minStockQuantity: number;

@@ -48,7 +48,7 @@ import {
   WrenchIcon,
 } from "./Icons";
 
-const STORAGE_KEY = "sunna_atelier_state_v3";
+const STORAGE_KEY = "sunna_atelier_state_v4";
 const VALID_CURRENCIES: CurrencyCode[] = ["COP", "USD", "MXN", "EUR"];
 const VALID_TABS: ActiveTab[] = [
   "dashboard",
@@ -106,16 +106,29 @@ function sanitizePersistedState(raw: unknown): Partial<PersistedState> {
     };
   }
   if (Array.isArray(p.supplies)) {
-    const valid = p.supplies.filter(
-      (s) =>
-        s &&
-        typeof s.id === "string" &&
-        typeof s.name === "string" &&
-        isValidUnit(s.packUnit) &&
-        isValidUnit(s.stockUnit) &&
-        Number.isFinite(Number(s.packQuantity)) &&
-        Number(s.packQuantity) > 0
-    );
+    const valid = p.supplies
+      .filter(
+        (s) =>
+          s &&
+          typeof s.id === "string" &&
+          typeof s.name === "string" &&
+          isValidUnit(s.packUnit) &&
+          isValidUnit(s.stockUnit) &&
+          Number.isFinite(Number(s.packQuantity)) &&
+          Number(s.packQuantity) > 0
+      )
+      .map((s) => ({
+        ...s,
+        presentations: Array.isArray(s.presentations)
+          ? s.presentations.filter(
+              (pr) =>
+                pr &&
+                isValidUnit(pr.packUnit) &&
+                Number(pr.packQuantity) > 0 &&
+                Number.isFinite(Number(pr.packPrice))
+            )
+          : undefined,
+      }));
     if (valid.length > 0) clean.supplies = valid;
   }
   if (Array.isArray(p.vessels)) {

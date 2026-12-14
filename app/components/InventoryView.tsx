@@ -6,6 +6,7 @@ import {
   MeasurementDimension,
   SupplyCategory,
   SupplyItem,
+  SupplyPresentation,
   UnitCode,
 } from "../lib/types";
 import {
@@ -299,6 +300,45 @@ export default function InventoryView({
                     )}
                   </div>
                 </div>
+
+                {item.presentations && item.presentations.length > 1 && (
+                  <div className="space-y-1">
+                    <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#8C7A6E]">
+                      Formatos disponibles (clic para activar):
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {item.presentations.map((pr, idx) => {
+                        const isActive =
+                          pr.packQuantity === item.packQuantity &&
+                          pr.packUnit === item.packUnit &&
+                          pr.packPrice === item.packPrice;
+                        return (
+                          <button
+                            key={`${pr.packQuantity}-${pr.packUnit}-${idx}`}
+                            type="button"
+                            onClick={() =>
+                              onSaveSupply({
+                                ...item,
+                                packQuantity: pr.packQuantity,
+                                packUnit: pr.packUnit,
+                                packPrice: pr.packPrice,
+                              })
+                            }
+                            className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
+                              isActive
+                                ? "bg-[#E4571E] text-white shadow-2xs"
+                                : "bg-[#FAF6F2] text-[#4A3B32] border border-[#E5DAD0] hover:border-[#E4571E]"
+                            }`}
+                          >
+                            {formatNumber(pr.packQuantity)}{" "}
+                            {UNIT_DEFINITIONS[pr.packUnit].shortLabel} ·{" "}
+                            {formatMoney(pr.packPrice, currency)}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Pie de stock */}
@@ -485,6 +525,133 @@ export default function InventoryView({
                       className="w-full rounded-xl border border-[#DFD3C8] bg-white px-3 py-2 text-sm font-semibold"
                     />
                   </div>
+                </div>
+
+                {/* Formatos múltiples opcionales del proveedor */}
+                <div className="pt-2 border-t border-[#EAE0D6] space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-semibold text-[#4A3B32]">
+                      Formatos del proveedor ({(draft.presentations ?? []).length || 1})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const currentList: SupplyPresentation[] =
+                          draft.presentations && draft.presentations.length > 0
+                            ? draft.presentations
+                            : [
+                                {
+                                  packQuantity: draft.packQuantity || 1,
+                                  packUnit: draft.packUnit,
+                                  packPrice: draft.packPrice || 0,
+                                },
+                              ];
+                        setDraft({
+                          ...draft,
+                          presentations: [
+                            ...currentList,
+                            {
+                              packQuantity: draft.packQuantity || 1,
+                              packUnit: draft.packUnit,
+                              packPrice: draft.packPrice || 0,
+                            },
+                          ],
+                        });
+                      }}
+                      className="rounded-full bg-white border border-[#DFD3C8] hover:border-[#E4571E] px-2.5 py-1 text-[11px] font-semibold text-[#3C2B22] cursor-pointer"
+                    >
+                      + Añadir otro formato
+                    </button>
+                  </div>
+
+                  {draft.presentations && draft.presentations.length > 0 && (
+                    <div className="space-y-1.5">
+                      {draft.presentations.map((pr, idx) => (
+                        <div
+                          key={idx}
+                          className="grid grid-cols-12 gap-2 items-center bg-white rounded-xl p-2 border border-[#E6DACF]"
+                        >
+                          <input
+                            type="number"
+                            step="any"
+                            min="0.001"
+                            value={pr.packQuantity}
+                            onChange={(e) => {
+                              const val = parseFloat(e.target.value) || 0;
+                              const next = (draft.presentations ?? []).map((p, i) =>
+                                i === idx ? { ...p, packQuantity: val } : p
+                              );
+                              setDraft({ ...draft, presentations: next });
+                            }}
+                            className="col-span-3 rounded-lg border border-[#DFD3C8] px-2 py-1 text-xs"
+                          />
+                          <select
+                            value={pr.packUnit}
+                            onChange={(e) => {
+                              const u = e.target.value as UnitCode;
+                              const next = (draft.presentations ?? []).map((p, i) =>
+                                i === idx ? { ...p, packUnit: u } : p
+                              );
+                              setDraft({ ...draft, presentations: next });
+                            }}
+                            className="col-span-3 rounded-lg border border-[#DFD3C8] bg-white px-2 py-1 text-xs"
+                          >
+                            {UNITS_BY_DIMENSION[draft.dimension].map((u) => (
+                              <option key={u} value={u}>
+                                {UNIT_DEFINITIONS[u].shortLabel}
+                              </option>
+                            ))}
+                          </select>
+                          <input
+                            type="number"
+                            step="any"
+                            min="0"
+                            value={pr.packPrice}
+                            onChange={(e) => {
+                              const val = parseFloat(e.target.value) || 0;
+                              const next = (draft.presentations ?? []).map((p, i) =>
+                                i === idx ? { ...p, packPrice: val } : p
+                              );
+                              setDraft({ ...draft, presentations: next });
+                            }}
+                            className="col-span-4 rounded-lg border border-[#DFD3C8] px-2 py-1 text-xs font-semibold"
+                          />
+                          <div className="col-span-2 flex items-center justify-end gap-1">
+                            <button
+                              type="button"
+                              title="Usar como presentación base"
+                              onClick={() =>
+                                setDraft({
+                                  ...draft,
+                                  packQuantity: pr.packQuantity,
+                                  packUnit: pr.packUnit,
+                                  packPrice: pr.packPrice,
+                                })
+                              }
+                              className="rounded-md bg-[#FAF4EE] px-1.5 py-0.5 text-[10px] font-semibold text-[#C84312] cursor-pointer"
+                            >
+                              Base
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const next = (draft.presentations ?? []).filter(
+                                  (_, i) => i !== idx
+                                );
+                                setDraft({
+                                  ...draft,
+                                  presentations: next.length > 0 ? next : undefined,
+                                });
+                              }}
+                              className="p-1 text-[#8C7A6E] hover:text-red-600 cursor-pointer"
+                            >
+                              <TrashIcon className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 {/* Vista previa de equivalencias */}
